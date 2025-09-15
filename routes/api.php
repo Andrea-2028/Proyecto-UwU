@@ -17,7 +17,8 @@ Route::prefix('auth')->group(function () {
 
 
 Route::middleware('jwt.auth')->group(function () {
-    Route::post('logout', [AuthController::class, 'logout'])->middleware('jwt.auth'); // Logout
+    Route::post('logout', [AuthController::class, 'logout']);
+    Route::get('my-profile', [UserController::class, 'myProfile']);
 
     Route::prefix('users')->group(function () {
         Route::post('registerAdmin', [UserController::class, 'registerAdmin']);   // Crear un admin

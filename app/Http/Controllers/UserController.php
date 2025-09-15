@@ -8,9 +8,74 @@ use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+use JWTAuth;
+use Tymon\JWTAuth\Contracts\JWTSubject;
+use Tymon\JWTAuth\Exceptions\JWTException;
+use Tymon\JWTAuth\Exceptions\TokenExpiredException;
+use Tymon\JWTAuth\Exceptions\TokenInvalidException;
 
 class UserController extends Controller
 {
+
+    //User logeado
+    public function myProfile()
+    {
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Usuario no encontrado en el token',
+                    'timestamp' => now(),
+                ], 401);
+            }
+
+            // Obtener roles del usuario
+            $roles = $user->roles;
+
+            if ($roles->isEmpty()) {
+                // Caso especial: nosotros
+                if (strpos($user->email, 'safekidsandrea@gmail.com') !== false) {
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Perfil del usuario obtenido exitosamente (sin rol asignado) porque somos nosotos da',
+                        'data' => $user->makeHidden(['password', '2facode', 'created_at']),
+                        'timestamp' => now(),
+                    ], 200);
+                }
+
+                // Cualquier otro usuario sin rol sí se bloquea
+                return response()->json([
+                    'success' => false,
+                    'message' => 'El usuario no tiene rol asignado',
+                    'timestamp' => now(),
+                ], 403);
+            }
+
+            // Si el usuario tiene roles, devolverlos
+            return response()->json([
+                'success' => true,
+                'message' => 'Perfil del usuario obtenido exitosamente',
+                'data' => $user->makeHidden(['password', '2facode', 'created_at']),
+                'role_info' => $roles->map(function ($role) {
+                    return [
+                        'id' => $role->id,
+                        'name' => $role->name,
+                    ];
+                }),
+                'timestamp' => now(),
+            ], 200);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al obtener perfil: ' . $e->getMessage(),
+                'timestamp' => now(),
+            ], 500);
+        }
+    }
 
     /**
      * Show the form for creating a new resource.

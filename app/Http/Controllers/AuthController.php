@@ -68,7 +68,8 @@ class AuthController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Login exitoso, código de autenticación enviado al correo',
-                    'data' => $user,
+                    'data'           => $user->email,
+                    //'data' => $user,
                     'code' =>$code,
                     'temporaryToken' => $temporaryToken,
                     'timestamp' => now(),
@@ -101,7 +102,8 @@ class AuthController extends Controller
             return response()->json([
                 'success'        => true,
                 'message'        => 'Login exitoso, código de autenticación enviado al correo',
-                'data'           => $user->makeHidden(['password', '2facode', 'created_at']),
+                'data'           => $user->email,
+                //'data'           => $user->makeHidden(['password', '2facode', 'created_at']),
                 'temporaryToken' => $temporaryToken,
                 'timestamp'      => now(),
             ], 200);
@@ -438,4 +440,7 @@ class AuthController extends Controller
             ], 500);
         }
     }
+
+
+
 }
