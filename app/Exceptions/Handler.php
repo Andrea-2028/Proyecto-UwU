@@ -6,6 +6,7 @@ use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
 use Illuminate\Auth\AuthenticationException;
 
+
 class Handler extends ExceptionHandler
 {
     protected $levels = [
@@ -46,4 +47,5 @@ class Handler extends ExceptionHandler
                 'timestamp' => now()
             ], 401);
     }
+
 }

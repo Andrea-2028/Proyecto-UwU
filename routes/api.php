@@ -3,10 +3,12 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\UserController;
+use App\Http\Middleware\JWTMiddleware;
 
 Route::prefix('auth')->group(function () {
     Route::post('login', [AuthController::class, 'login']);      // Login con 2FA
     Route::post('verify-2fa', [AuthController::class, 'verify2fa']); // Verificar código
+    Route::post('users/refresh-token', [AuthController::class, 'refreshToken']);
 
     //Funciones para restablecer contraseña
     Route::post('UsOp/passResetRequest', [AuthController::class, 'passResetRequest']);
@@ -16,7 +18,7 @@ Route::prefix('auth')->group(function () {
 
 
 
-Route::middleware('jwt.auth')->group(function () {
+Route::middleware([JWTMiddleware::class])->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::get('my-profile', [UserController::class, 'myProfile']);
 

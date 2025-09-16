@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
+use App\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Mail;
@@ -58,7 +59,7 @@ class UserController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Perfil del usuario obtenido exitosamente',
-                'data' => $user->makeHidden(['password', '2facode', 'created_at']),
+                'data' => $user->makeHidden(['password', '2facode', 'created_at','roles']),
                 'role_info' => $roles->map(function ($role) {
                     return [
                         'id' => $role->id,
@@ -82,8 +83,7 @@ class UserController extends Controller
      */
     public function registerAdmin(Request $request)
     {
-        try{
-
+        try {
             $validator = Validator::make($request->all(), [
                 'first_name' => 'required|string|max:100',
                 'last_name'  => 'required|string|max:100',
@@ -92,7 +92,7 @@ class UserController extends Controller
                 'password'   => 'required|string|min:8',
             ]);
 
-             if ($validator->fails()) {
+            if ($validator->fails()) {
                 $errors = $validator->errors();
                 if ($errors->has('first_name')) {
                     $msg = 'El nombre es obligatorio y debe tener máximo 100 caracteres.';
@@ -115,9 +115,8 @@ class UserController extends Controller
                 ], 400);
             }
 
-            //Validamos al creador
+            // Validamos al creador
             $creatorUser = JWTAuth::parseToken()->authenticate();
-        
             if (!$creatorUser) {
                 return response()->json([
                     'success' => false,
@@ -125,11 +124,30 @@ class UserController extends Controller
                     'timestamp' => now(),
                 ], 401);
             }
+
+            // Validar que SOLO safekidsandrea@gmail.com pueda crear admins
+            if ($creatorUser->email !== 'safekidsandrea@gmail.com') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No tienes permisos para registrar administradores.',
+                    'timestamp' => now(),
+                ], 403);
+            }
+
             $creatorId = $creatorUser->id;
 
-            if ($creatorId == 1)
-            {
-                 // Guardar usuario
+            if ($creatorId == 1) {
+                // Buscar rol admin
+                $adminRole = Role::where('name', 'admin')->first();
+                if (!$adminRole) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'No hay rol para asignar en la base de datos.',
+                        'timestamp' => now(),
+                    ], 400);
+                }
+
+                // Crear usuario
                 $user = User::create([
                     'first_name' => $request->first_name,
                     'last_name'  => $request->last_name,
@@ -138,13 +156,13 @@ class UserController extends Controller
                     'password'   => \Hash::make($request->password),
                     'status'     => 'active',
                 ]);
-                // Asignar el primer rol al usuario (Admin)
-                $adminRole = Role::where('name', 'admin')->first();
+
+                // Asignar rol admin
                 $user->roles()->attach($adminRole->id);
 
                 return response()->json([
                     'success'   => true,
-                    'message'   => 'Usuario creado correctamente y se le asignó el rol: ' . ($adminRole->name ?? 'N/A'),
+                    'message'   => 'Usuario creado correctamente y se le asignó el rol: ' . $adminRole->name,
                     'data'      => [
                         'createdUser' => $user->makeHidden(['password', '2facode', 'created_at']),
                     ],
@@ -153,9 +171,9 @@ class UserController extends Controller
             } else {
                 return response()->json([
                     'success' => false,
-                    'message' => 'El rol del usuario creador no es válido.',
+                    'message' => 'El usuario creador no tiene permisos para registrar admins.',
                     'timestamp' => now(),
-                ], 400);
+                ], 403);
             }
         } catch (\Exception $e) {
             return response()->json([
@@ -164,13 +182,11 @@ class UserController extends Controller
                 'timestamp' => now(),
             ], 500);
         }
-
     }
 
-        public function registerVisit(Request $request)
+    public function registerVisit(Request $request)
     {
-        try{
-
+        try {
             $validator = Validator::make($request->all(), [
                 'first_name' => 'required|string|max:100',
                 'last_name'  => 'required|string|max:100',
@@ -179,7 +195,7 @@ class UserController extends Controller
                 'password'   => 'required|string|min:8',
             ]);
 
-             if ($validator->fails()) {
+            if ($validator->fails()) {
                 $errors = $validator->errors();
                 if ($errors->has('first_name')) {
                     $msg = 'El nombre es obligatorio y debe tener máximo 100 caracteres.';
@@ -202,9 +218,18 @@ class UserController extends Controller
                 ], 400);
             }
 
-            //Validamos al creador
+            // Buscar rol visitante
+            $visitorRole = Role::where('name', 'visitor')->first();
+            if (!$visitorRole) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No hay rol para asignar en la base de datos.',
+                    'timestamp' => now(),
+                ], 400);
+            }
+
+            // Validamos al creador
             $creatorUser = JWTAuth::parseToken()->authenticate();
-        
             if (!$creatorUser) {
                 return response()->json([
                     'success' => false,
@@ -212,9 +237,9 @@ class UserController extends Controller
                     'timestamp' => now(),
                 ], 401);
             }
-            // Obtener los roles del usuario creador
-            $creatorRoles = $creatorUser->roles()->pluck('name')->toArray(); // devuelve un array de nombres de rol
 
+            // Verificar si el creador tiene el rol admin
+            $creatorRoles = $creatorUser->roles()->pluck('name')->toArray();
             if (!in_array('admin', $creatorRoles)) {
                 return response()->json([
                     'success' => false,
@@ -222,7 +247,8 @@ class UserController extends Controller
                     'timestamp' => now(),
                 ], 403);
             }
-             // Guardar usuario
+
+            // Crear usuario visitante
             $user = User::create([
                 'first_name' => $request->first_name,
                 'last_name'  => $request->last_name,
@@ -231,17 +257,19 @@ class UserController extends Controller
                 'password'   => \Hash::make($request->password),
                 'status'     => 'active',
             ]);
-            // Asignar el primer rol al usuario (visitor)
-            $visitorRole = Role::where('name', 'visitor')->first();
+
+            // Asignar rol visitante
             $user->roles()->attach($visitorRole->id);
+
             return response()->json([
                 'success'   => true,
-                'message'   => 'Usuario creado correctamente y se le asignó el rol: ' . ($visitorRole->name ?? 'N/A'),
+                'message'   => 'Usuario creado correctamente y se le asignó el rol: ' . $visitorRole->name,
                 'data'      => [
-                    'createdUser' => $user->makeHidden(['password', '2facode', 'created_at']),
+                'createdUser' => $user->makeHidden(['password', '2facode', 'created_at']),
                 ],
                 'timestamp' => now()
             ], 201);
+
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -250,6 +278,7 @@ class UserController extends Controller
             ], 500);
         }
     }
+
 
      /**
      * Display a listing of the resource.

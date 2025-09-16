@@ -235,6 +235,54 @@ class AuthController extends Controller
         }
     }
 
+    public function refreshToken()
+    {
+        try {
+            $newToken = JWTAuth::refresh(JWTAuth::getToken());
+            
+            $user = JWTAuth::setToken($newToken)->toUser();
+            
+            $userRole = UserRole::where('userId', $user->id)->first();
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Token renovado exitosamente',
+                'data' => [
+                    'token' => $newToken,
+                    'user' => [
+                        'id' => $user->id,
+                        'firstName' => $user->firstName,
+                        'lastName' => $user->lastName,
+                        'role' => $userRole ? $userRole->roleId : null
+                    ]
+                ],
+                'timestamp' => now(),
+            ], 200);
+
+        } catch (TokenExpiredException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token expirado y no se puede renovar. Inicia sesión nuevamente.',
+                'error_code' => 'TOKEN_EXPIRED',
+                'timestamp' => now(),
+            ], 401);
+        } catch (TokenInvalidException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token inválido',
+                'error_code' => 'TOKEN_INVALID',
+                'timestamp' => now(),
+            ], 401);
+        } catch (JWTException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo renovar el token',
+                'error_code' => 'TOKEN_REFRESH_FAILED',
+                'timestamp' => now(),
+            ], 500);
+        }
+    }
+
     //Funciones para restablecer contraseña
     public function passResetRequest(Request $request)
     {
